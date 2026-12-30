@@ -54,7 +54,6 @@ export class AgentConfigStore {
     store.putSync(AgentConfigStore.KEY_USER_ID, config.userId);
     store.putSync(AgentConfigStore.KEY_CONVERSATION_ID, config.conversationId);
     store.putSync(AgentConfigStore.KEY_CONFIG_EXPANDED, config.isConfigExpanded);
-    store.flushSync();
   }
 
   static loadConversations(store: preferences.Preferences): Array<AgentConversationItem> {
@@ -83,7 +82,6 @@ export class AgentConfigStore {
 
   static saveConversations(store: preferences.Preferences, items: Array<AgentConversationItem>): void {
     store.putSync(AgentConfigStore.KEY_CONVERSATIONS, JSON.stringify(items));
-    store.flushSync();
   }
 
   private static readString(store: preferences.Preferences, key: string, defaultValue: string): string {
