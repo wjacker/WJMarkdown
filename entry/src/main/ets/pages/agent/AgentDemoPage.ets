@@ -585,7 +585,7 @@ struct AgentDemoPage {
       const asset: photoAccessHelper.PhotoAsset = assets[0];
       const imageData: ArrayBuffer = await this.readImageData(context, asset);
       const fileName: string = this.resolveAttachmentFileName(sourceUri, asset);
-      const attachmentPath: string = this.writeAttachmentToSandbox(context, fileName, imageData);
+      const attachmentPath: string = await this.writeAttachmentToSandbox(context, fileName, imageData);
       const attachmentUri: string = fileUri.getUriFromPath(attachmentPath);
       return new AgentImageAttachment(
         this.createMessageId('attachment'),
@@ -622,24 +622,24 @@ struct AgentDemoPage {
     });
   }
 
-  private writeAttachmentToSandbox(context: Context, fileName: string, imageData: ArrayBuffer): string {
+  private async writeAttachmentToSandbox(context: Context, fileName: string, imageData: ArrayBuffer): Promise<string> {
     const attachmentDir: string = `${context.tempDir}/chat-attachments`;
     let attachmentDirExists: boolean = false;
     try {
-      attachmentDirExists = fs.accessSync(attachmentDir);
+      attachmentDirExists = await fs.access(attachmentDir);
     } catch (_error) {
       attachmentDirExists = false;
     }
     if (!attachmentDirExists) {
-      fs.mkdirSync(attachmentDir, true);
+      await fs.mkdir(attachmentDir, true);
     }
     const attachmentPath: string = `${attachmentDir}/${Date.now()}-${fileName}`;
-    const file: fs.File = fs.openSync(attachmentPath,
+    const file: fs.File = await fs.open(attachmentPath,
       fs.OpenMode.CREATE | fs.OpenMode.TRUNC | fs.OpenMode.WRITE_ONLY);
     try {
-      fs.writeSync(file.fd, imageData);
+      await fs.write(file.fd, imageData);
     } finally {
-      fs.closeSync(file);
+      await fs.close(file);
     }
     return attachmentPath;
   }
@@ -687,7 +687,7 @@ struct AgentDemoPage {
       this.configSaveTimer = -1;
     }
     this.configSaveTimer = setTimeout(() => {
-      this.persistConfig();
+      void this.persistConfig(false);
     }, 250);
   }
 
@@ -696,10 +696,10 @@ struct AgentDemoPage {
       clearTimeout(this.configSaveTimer);
       this.configSaveTimer = -1;
     }
-    this.persistConfig();
+    void this.persistConfig(true);
   }
 
-  private persistConfig(): void {
+  private async persistConfig(flushSync: boolean): Promise<void> {
     try {
       if (this.configStore === null) {
         const context: Context = getContext(this);
@@ -715,7 +715,15 @@ struct AgentDemoPage {
         this.conversationId,
         this.isConfigExpanded
       ));
-      AgentConfigStore.saveConversations(this.configStore, this.conversationItems);
+      try {
+        AgentConfigStore.saveConversations(this.configStore, this.conversationItems);
+      } finally {
+        if (flushSync) {
+          this.configStore.flushSync();
+        } else {
+          await this.configStore.flush();
+        }
+      }
     } catch (_error) {
       // Ignore local persistence errors so chat features remain available.
     }
